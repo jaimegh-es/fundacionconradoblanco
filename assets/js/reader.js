@@ -215,6 +215,28 @@ async function start(root) {
   prevBtn.addEventListener('click', function () { flip.flipPrev(); });
   nextBtn.addEventListener('click', function () { flip.flipNext(); });
 
+  // Pantallas táctiles: StPageFlip solo reacciona al arrastre, así que un toque
+  // en la mitad derecha / izquierda del libro pasa o retrocede una página.
+  let tap = null;
+  bookEl.addEventListener('touchstart', function (e) {
+    const t = e.touches[0];
+    tap = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, at: Date.now(), page: flip.getCurrentPageIndex() } : null;
+  }, { passive: true });
+  bookEl.addEventListener('touchend', function (e) {
+    const start = tap;
+    tap = null;
+    if (!start || !$('zoom').hidden) { return; }
+    const t = e.changedTouches[0];
+    if (Math.abs(t.clientX - start.x) > 10 || Math.abs(t.clientY - start.y) > 10 || Date.now() - start.at > 450) { return; }
+    const rect = bookEl.getBoundingClientRect();
+    const forward = t.clientX > rect.left + rect.width / 2;
+    setTimeout(function () { // si la librería ya lo ha pasado por su cuenta, no se repite
+      if (flip.getState() === 'read' && flip.getCurrentPageIndex() === start.page) {
+        if (forward) { flip.flipNext(); } else { flip.flipPrev(); }
+      }
+    }, 140);
+  }, { passive: true });
+
   flip.on('flip', function (e) { sync(e.data); });
   flip.on('changeOrientation', function () { sync(flip.getCurrentPageIndex()); });
 

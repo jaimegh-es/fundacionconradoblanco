@@ -93,6 +93,9 @@ function fcb_assets() {
 	wp_enqueue_script( 'lucide-icons', 'https://unpkg.com/lucide@1.96.0/dist/umd/lucide.min.js', array(), '1.96.0', true );
 	wp_enqueue_script( 'fcb-nav', $uri . '/assets/js/nav.js', array( 'lucide-icons' ), fcb_asset_version( 'assets/js/nav.js' ), true );
 
+	if ( is_front_page() || fcb_is_library_page() ) {
+		wp_enqueue_script( 'fcb-scrollhint', $uri . '/assets/js/scrollhint.js', array(), fcb_asset_version( 'assets/js/scrollhint.js' ), true );
+	}
 	if ( is_front_page() ) {
 		wp_enqueue_script( 'fcb-carousel', $uri . '/assets/js/carousel.js', array(), fcb_asset_version( 'assets/js/carousel.js' ), true );
 		wp_enqueue_script( 'fcb-tv', $uri . '/assets/js/tv.js', array(), fcb_asset_version( 'assets/js/tv.js' ), true );
