@@ -528,3 +528,25 @@ function fcb_footer_social() {
 	$links['youtube']['url']        = 'https://www.youtube.com/@fundacionconradoblanco';
 	return $links;
 }
+
+/**
+ * Título de la portada: solo el nombre del sitio, sin repetirlo con el lema
+ * ("Fundación Conrado Blanco - Fundación Conrado Blanco"). El resto de páginas
+ * siguen como "Título - Fundación Conrado Blanco".
+ */
+function fcb_front_page_title( $parts ) {
+	if ( is_front_page() || is_home() && ! is_paged() && ! get_option( 'page_for_posts' ) ) {
+		$parts = array( 'title' => get_bloginfo( 'name', 'display' ) );
+	}
+	return $parts;
+}
+add_filter( 'document_title_parts', 'fcb_front_page_title' );
+
+/**
+ * Con Yoast SEO activo, el título lo decide Yoast y no el filtro de WordPress:
+ * se fuerza también ahí (portada = solo el nombre del sitio).
+ */
+function fcb_front_page_yoast_title( $title ) {
+	return is_front_page() ? get_bloginfo( 'name', 'display' ) : $title;
+}
+add_filter( 'wpseo_title', 'fcb_front_page_yoast_title' );
