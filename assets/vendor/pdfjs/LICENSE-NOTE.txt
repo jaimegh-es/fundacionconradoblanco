@@ -1,0 +1,2 @@
+pdfjs-dist 4.10.38 (Apache-2.0) — https://github.com/mozilla/pdf.js
+Renombrados .mjs -> .js para que cualquier servidor los sirva con MIME JavaScript.

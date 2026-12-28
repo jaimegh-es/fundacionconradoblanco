@@ -107,10 +107,8 @@ wpcli wp rewrite structure '/%postname%/' --path=/var/www/html || true
 echo "=== 10. Activando el tema local 'fundacion-conrado-blanco' ==="
 wpcli wp theme activate fundacion-conrado-blanco --path=/var/www/html
 
-echo "=== 11. Instalando y activando plugin 3D FlipBook ==="
-wpcli wp plugin install interactive-3d-flipbook-powered-physics-engine --activate --path=/var/www/html || true
+echo "=== 11. (El plugin 3D FlipBook ya no es necesario: el tema trae su propio visor) ==="
 docker exec -u 0 fcb-wp chown -R www-data:www-data /var/www/html/wp-content/uploads 2>/dev/null || true
-docker exec -u 0 fcb-wp chown -R 1001:1002 /var/www/html/wp-content/themes/fundacion-conrado-blanco 2>/dev/null || true
 
 echo "=== 12. Creando páginas clave si no existen ==="
 # Página Inicio

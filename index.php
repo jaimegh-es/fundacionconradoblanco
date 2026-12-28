@@ -45,7 +45,7 @@ get_header();
 		<?php the_posts_pagination(); ?>
 
 	<?php else : ?>
-		<p><?php esc_html_e( 'Aún no hay contenido publicado.', 'fcb' ); ?></p>
+		<?php get_template_part( 'template-parts/not-found' ); ?>
 	<?php endif; ?>
 </div>
 

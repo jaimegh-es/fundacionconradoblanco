@@ -1,0 +1,161 @@
+/* Panel de Biblioteca — estilos del admin. Se apoya en la paleta de WordPress. */
+
+.fcb-admin {
+  --fcb-green: #0e943f;
+  --fcb-green-dark: #0a7030;
+  --fcb-red: #d40000;
+  --fcb-amber: #b26a00;
+  --fcb-line: #dcdcde;
+  --fcb-soft: #f6f7f7;
+  max-width: 1180px;
+}
+
+/* ---------- Cabecera y pestañas ---------- */
+.fcb-admin__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 18px 0 14px; }
+.fcb-admin__head h1 { margin: 0 0 4px; padding: 0; font-size: 1.7rem; font-weight: 700; }
+.fcb-admin__head p { margin: 0; color: #50575e; font-size: 14px; }
+.fcb-admin .button-hero { display: inline-flex; align-items: center; gap: 6px; }
+.fcb-admin .button-hero .dashicons { font-size: 20px; width: 20px; height: 20px; }
+
+.fcb-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--fcb-line); margin-bottom: 22px; }
+.fcb-tabs__item {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 10px 14px; margin-bottom: -1px;
+  color: #50575e; text-decoration: none; font-weight: 600;
+  border: 1px solid transparent; border-radius: 6px 6px 0 0;
+}
+.fcb-tabs__item:hover { color: var(--fcb-green-dark); background: #fff; }
+.fcb-tabs__item.is-active { color: var(--fcb-green-dark); background: #fff; border-color: var(--fcb-line); border-bottom-color: #fff; }
+.fcb-tabs__item .dashicons { font-size: 18px; width: 18px; height: 18px; }
+
+.fcb-lead { max-width: 760px; font-size: 14px; color: #3c434a; margin: 0 0 18px; }
+
+/* ---------- Tarjetas ---------- */
+.fcb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; align-items: start; margin-bottom: 18px; }
+.fcb-grid--conv { grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); }
+.fcb-card { background: #fff; border: 1px solid var(--fcb-line); border-radius: 10px; margin-bottom: 18px; overflow: hidden; }
+.fcb-grid .fcb-card { margin-bottom: 0; }
+.fcb-card--wide { grid-column: 1 / -1; }
+.fcb-card__head { display: flex; gap: 12px; align-items: flex-start; padding: 16px 20px 0; }
+.fcb-card__head > .dashicons { flex: none; width: 36px; height: 36px; font-size: 20px; line-height: 36px; text-align: center; border-radius: 8px; background: #e7f5ec; color: var(--fcb-green-dark); }
+.fcb-card__head h2 { margin: 0 0 2px; padding: 0; font-size: 1.05rem; }
+.fcb-card__head p { margin: 0; color: #50575e; font-size: 13px; line-height: 1.5; }
+.fcb-card__body { padding: 16px 20px 20px; }
+.fcb-card__body > :first-child { margin-top: 0; }
+.fcb-card__body > :last-child { margin-bottom: 0; }
+.fcb-card h2 { font-size: 1.05rem; }
+
+/* ---------- Resumen ---------- */
+.fcb-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.fcb-stat {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 16px 18px; background: #fff; border: 1px solid var(--fcb-line); border-radius: 10px;
+  color: #1d2327; text-decoration: none;
+}
+a.fcb-stat:hover { border-color: var(--fcb-green); box-shadow: 0 2px 8px rgba(0, 0, 0, .06); color: #1d2327; }
+.fcb-stat strong { font-size: 2rem; line-height: 1.1; }
+.fcb-stat span { color: #50575e; font-size: 13px; }
+.fcb-stat--ok strong { color: var(--fcb-green-dark); }
+.fcb-stat--warn { border-color: #f0c36d; background: #fffaf0; }
+.fcb-stat--warn strong { color: var(--fcb-amber); }
+
+.fcb-todo { list-style: none; margin: 0; padding: 0; }
+.fcb-todo li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid #f0f0f1; }
+.fcb-todo li:first-child { border-top: 0; }
+.fcb-todo__count { min-width: 34px; text-align: center; padding: 2px 8px; border-radius: 99px; background: #fcf0d6; color: var(--fcb-amber); font-weight: 700; }
+.fcb-todo__label { flex: 1; min-width: 150px; }
+.fcb-empty { display: flex; align-items: center; gap: 8px; color: var(--fcb-green-dark); font-weight: 600; }
+.fcb-links { list-style: none; margin: 0; padding: 0; }
+.fcb-links li { margin: 0; }
+.fcb-links a { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-top: 1px solid #f0f0f1; text-decoration: none; font-weight: 500; }
+.fcb-links li:first-child a { border-top: 0; }
+.fcb-links .dashicons { color: #787c82; }
+.fcb-conv-summary { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+.fcb-conv-summary li { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 12px; background: var(--fcb-soft); border-radius: 8px; }
+
+/* ---------- Convocatorias ---------- */
+.fcb-conv__logo { background: #faf7f4; border-bottom: 1px solid var(--fcb-line); padding: 16px; height: 120px; display: flex; align-items: center; justify-content: center; }
+.fcb-conv__logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.fcb-conv__logo span { color: #787c82; font-size: 12px; text-align: center; }
+.fcb-conv h2 { margin: 0 0 8px; }
+.fcb-conv__preview { margin: 0 0 14px; }
+.fcb-conv__links { margin-top: 12px; font-size: 13px; }
+.fcb-actions { position: sticky; bottom: 0; padding: 14px 0; background: linear-gradient(180deg, rgba(240, 240, 241, 0), #f0f0f1 40%); }
+
+/* ---------- Etiquetas de estado (admin y listados) ---------- */
+.conv-badge { --c: var(--fcb-green); display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; font-weight: 600; }
+.conv-badge__dot { display: none; }
+.conv-badge__label { padding: 3px 10px; border-radius: 99px; background: var(--c); color: #fff; }
+.conv-badge--open { --c: var(--fcb-green); }
+.conv-badge--closed { --c: #6b7075; }
+.conv-badge--soon { --c: var(--fcb-amber); }
+.conv-badge__detail { color: #50575e; font-weight: 500; }
+
+.fcb-pill { display: inline-block; padding: 2px 9px; border-radius: 99px; background: #f0f0f1; color: #3c434a; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.fcb-pill--ok { background: #e1f4e8; color: var(--fcb-green-dark); }
+.fcb-pill--warn { background: #fcf0d6; color: var(--fcb-amber); }
+
+/* ---------- Formularios ---------- */
+.fcb-field { margin: 0 0 14px; }
+.fcb-field > label { display: block; margin-bottom: 4px; font-weight: 600; }
+.fcb-field input[type="text"], .fcb-field input[type="url"], .fcb-field input[type="date"],
+.fcb-field input[type="number"], .fcb-field select, .fcb-field textarea { width: 100%; max-width: 100%; }
+.fcb-field .description, .fcb-admin .description { margin: 4px 0 0; color: #646970; font-size: 12.5px; }
+.fcb-field__inline { display: flex; gap: 8px; }
+.fcb-field__inline input { flex: 1; }
+.fcb-metabox__row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.fcb-metabox--side .fcb-metabox__row { grid-template-columns: 1fr; gap: 0; }
+.fcb-metabox__advanced { margin: 0 0 12px; padding: 8px 12px; background: var(--fcb-soft); border-radius: 6px; }
+.fcb-metabox__advanced summary { cursor: pointer; font-weight: 600; }
+.fcb-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; width: 100%; background: #fafafa; }
+.fcb-split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: 22px; }
+@media (max-width: 900px) { .fcb-split { grid-template-columns: 1fr; } }
+.fcb-help { background: var(--fcb-soft); border-radius: 8px; padding: 14px 18px; font-size: 13px; }
+.fcb-help h3 { margin: 0 0 8px; }
+.fcb-help dt { margin-top: 10px; font-weight: 600; }
+.fcb-help dd { margin: 2px 0 0; color: #50575e; }
+
+/* ---------- Herramientas: estado, progreso, registro ---------- */
+.fcb-status { margin: 10px 0 0; min-height: 20px; font-weight: 600; }
+.fcb-status.is-ok { color: var(--fcb-green-dark); }
+.fcb-status.is-warn { color: var(--fcb-amber); }
+.fcb-status.is-error { color: var(--fcb-red); }
+.fcb-status.is-info { color: #50575e; }
+.fcb-status.is-info::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 2px solid #c3c4c7; border-top-color: var(--fcb-green); border-radius: 50%; animation: fcb-spin .8s linear infinite; }
+@keyframes fcb-spin { to { transform: rotate(360deg); } }
+.button.is-busy { opacity: .7; pointer-events: none; }
+
+.fcb-progress { height: 8px; background: #e6e6e6; border-radius: 99px; overflow: hidden; margin-top: 12px; }
+.fcb-progress__bar { height: 100%; width: 0; background: var(--fcb-green); transition: width .3s ease; }
+
+.fcb-log { list-style: none; max-height: 280px; overflow: auto; margin: 12px 0 0; padding: 4px 12px; background: var(--fcb-soft); border: 1px solid var(--fcb-line); border-radius: 8px; font-size: 13px; line-height: 1.5; }
+.fcb-log[hidden] { display: none; }
+.fcb-log li { padding: 7px 0; border-top: 1px solid #ececec; margin: 0; }
+.fcb-log li:first-child { border-top: 0; }
+.fcb-log li.is-ok { color: var(--fcb-green-dark); }
+.fcb-log li.is-error { color: var(--fcb-red); }
+.fcb-log li.is-warn { color: var(--fcb-amber); }
+.fcb-log label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.fcb-log input[type="checkbox"] { margin-top: 3px; }
+.fcb-arrow { color: #787c82; }
+
+/* ---------- Actividades ---------- */
+.fcb-stepper { display: flex; gap: 8px; list-style: none; padding: 0; margin: 0 0 18px; }
+.fcb-stepper li { padding: 6px 14px; border-radius: 99px; background: #f0f0f1; color: #646970; font-weight: 600; font-size: 12.5px; }
+.fcb-stepper li.is-current { background: var(--fcb-green); color: #fff; }
+.fcb-stepper li.is-done { background: #e1f4e8; color: var(--fcb-green-dark); }
+.fcb-step { margin-bottom: 18px; }
+.fcb-step[hidden] { display: none; }
+
+/* ---------- Sistema ---------- */
+.fcb-kv { width: 100%; border-collapse: collapse; }
+.fcb-kv th, .fcb-kv td { text-align: left; padding: 8px 0; border-top: 1px solid #f0f0f1; font-weight: 500; }
+.fcb-kv th { color: #50575e; width: 55%; }
+.fcb-kv tr:first-child th, .fcb-kv tr:first-child td { border-top: 0; }
+
+@media (max-width: 782px) {
+  .fcb-metabox__row { grid-template-columns: 1fr; gap: 0; }
+  .fcb-grid, .fcb-grid--conv { grid-template-columns: 1fr; }
+  .fcb-tabs__item { padding: 9px 10px; }
+  .fcb-admin .button, .fcb-admin input, .fcb-admin select { min-height: 40px; }
+}
