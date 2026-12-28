@@ -79,14 +79,18 @@ function fcb_fetch_facebook_posts( $settings, $limit ) {
 	);
 
 	$response = wp_remote_get( $url, array( 'timeout' => 8, 'redirection' => 0 ) );
-	if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+	if ( is_wp_error( $response ) ) {
+		update_option( 'fcb_fb_last_error', $response->get_error_message(), false );
 		return null;
 	}
 
 	$body = json_decode( wp_remote_retrieve_body( $response ), true );
-	if ( ! is_array( $body ) || ! isset( $body['data'] ) || ! is_array( $body['data'] ) ) {
+	if ( 200 !== (int) wp_remote_retrieve_response_code( $response ) || ! is_array( $body ) || ! isset( $body['data'] ) || ! is_array( $body['data'] ) ) {
+		$message = is_array( $body ) && isset( $body['error']['message'] ) ? (string) $body['error']['message'] : 'HTTP ' . (int) wp_remote_retrieve_response_code( $response );
+		update_option( 'fcb_fb_last_error', sanitize_text_field( $message ), false );
 		return null;
 	}
+	delete_option( 'fcb_fb_last_error' );
 
 	$posts = array();
 	foreach ( $body['data'] as $item ) {

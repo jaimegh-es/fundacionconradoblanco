@@ -95,6 +95,16 @@ html.reader-zoom-open, html.reader-zoom-open body { overflow: hidden; }
   transform: translateY(-50%);
 }
 .page.is-ready .page__num { display: none; }
+/* Spinner de la página mientras se pinta su contenido */
+.page__num { display: none; }
+.page:not(.is-ready) .page__inner::before,
+.reader-zoom.is-busy::before {
+  content: ""; position: absolute; left: 50%; top: 50%; z-index: 2; width: 34px; height: 34px; margin: -17px 0 0 -17px;
+  border: 2px solid rgba(14, 148, 63, .2); border-top-color: var(--r-green); border-radius: 50%;
+  animation: reader-spin .8s linear infinite; pointer-events: none;
+}
+.reader-zoom.is-busy::before { z-index: 20; }
+@keyframes reader-spin { to { transform: rotate(360deg); } }
 
 /* Sombra de lomo, sutil, para dar sensación de libro */
 .stf__item.--left .page__inner::after,
@@ -112,6 +122,7 @@ html.reader-zoom-open, html.reader-zoom-open body { overflow: hidden; }
   box-shadow: 0 6px 24px rgba(22, 24, 29, .2);
   pointer-events: none;
 }
+.reader-hint[hidden] { display: none; }
 .reader-hint svg { flex: none; animation: reader-nudge 1.4s ease-in-out infinite; }
 @keyframes reader-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-9px); } }
 
@@ -198,5 +209,6 @@ html.reader-zoom-open, html.reader-zoom-open body { overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   .reader-hint svg { animation: none; }
+  .page:not(.is-ready) .page__inner::before, .reader-zoom.is-busy::before { animation-duration: 2.4s; }
   .reader-bar, .reader-book, .page__inner img, .reader-loading { transition: none; }
 }

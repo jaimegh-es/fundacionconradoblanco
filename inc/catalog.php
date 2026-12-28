@@ -281,3 +281,116 @@ function fcb_find_duplicates() {
 
 	return $dupes;
 }
+
+/**
+ * Clave "suelta" para revistas Charín: "Revista Charín 05", "Charin 5" y
+ * "Revista 12 – Charin Literaria" se reconocen como la misma revista.
+ */
+function fcb_catalog_loose_key( $title ) {
+	$t = fcb_normalize_title( $title );
+	if ( false !== strpos( $t, 'charin' ) && ! preg_match( '/corazon|antologia|solidaria/', $t ) && preg_match( '/\b(\d{1,2})\b/', $t, $m ) ) {
+		return 'revista-charin-' . (int) $m[1];
+	}
+	return '';
+}
+
+/**
+ * Año que consta en el nombre del archivo de la portada o del PDF
+ * ("charin-05-2013-portada.jpg"); 0 si no hay uno fiable.
+ */
+function fcb_year_from_files( $book_id ) {
+	$urls = array(
+		(string) get_post_meta( $book_id, '_fcb_libro_cover_url', true ),
+		(string) get_the_post_thumbnail_url( $book_id, 'full' ),
+		(string) get_post_meta( $book_id, '_fcb_libro_pdf', true ),
+	);
+	foreach ( $urls as $url ) {
+		$file = basename( (string) wp_parse_url( $url, PHP_URL_PATH ) );
+		// Un año que no sea parte de una fecha completa (2020-01-27).
+		if ( preg_match( '/(?<![0-9])((?:19|20)\d\d)(?![0-9])(?!-\d\d-\d\d)/', $file, $m ) && (int) $m[1] <= (int) gmdate( 'Y' ) ) {
+			return (int) $m[1];
+		}
+	}
+	return 0;
+}
+
+/**
+ * Fecha que le corresponde a un libro según el catálogo oficial y, si no
+ * está en él, según el año de sus archivos. '' = no hay motivo para cambiarla.
+ */
+function fcb_resolved_book_date( $book_id, array $strict, array $loose ) {
+	$title = get_the_title( $book_id );
+	$key   = fcb_normalize_title( $title );
+	if ( isset( $strict[ $key ] ) ) {
+		return $strict[ $key ]['date'];
+	}
+	$lkey = fcb_catalog_loose_key( $title );
+	if ( $lkey && isset( $loose[ $lkey ] ) ) {
+		return $loose[ $lkey ];
+	}
+
+	$year = fcb_year_from_files( $book_id );
+	if ( $year ) {
+		$current = (string) get_post_meta( $book_id, '_fcb_libro_date', true );
+		if ( '' === $current ) {
+			$current = substr( (string) get_post_field( 'post_date', $book_id ), 0, 10 );
+		}
+		return (int) substr( $current, 0, 4 ) === $year ? '' : $year . '-01-01';
+	}
+	return '';
+}
+
+/**
+ * Ordena de verdad la biblioteca ya existente: aplica una sola vez las fechas
+ * del catálogo (o el año de la portada) a los libros importados con la fecha de
+ * subida. No crea ni borra libros. Después manda lo que se edite a mano.
+ *
+ * @param bool $apply false = solo cuenta.
+ * @return int Libros cuya fecha cambia.
+ */
+function fcb_migrate_book_dates( $apply = true ) {
+	$strict = fcb_catalog_rows();
+	$loose  = array();
+	foreach ( $strict as $row ) {
+		$lkey = fcb_catalog_loose_key( $row['title'] );
+		if ( $lkey && ( ! isset( $loose[ $lkey ] ) || $row['date'] < $loose[ $lkey ] ) ) {
+			$loose[ $lkey ] = $row['date'];
+		}
+	}
+
+	$changed = 0;
+	$ids     = get_posts(
+		array(
+			'post_type'      => 'libro',
+			'post_status'    => array( 'publish', 'draft', 'pending', 'private' ),
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+		)
+	);
+	foreach ( $ids as $id ) {
+		$date = fcb_resolved_book_date( $id, $strict, $loose );
+		if ( '' === $date || $date === (string) get_post_meta( $id, '_fcb_libro_date', true ) ) {
+			continue;
+		}
+		$changed++;
+		if ( $apply ) {
+			fcb_set_book_date( $id, $date );
+		}
+	}
+	return $changed;
+}
+
+/**
+ * Primera carga con esta versión: deja la biblioteca en orden cronológico.
+ */
+function fcb_maybe_migrate_book_dates() {
+	if ( get_option( 'fcb_dates_migrated_v1' ) ) {
+		return;
+	}
+	update_option( 'fcb_dates_migrated_v1', time(), false );
+	if ( fcb_migrate_book_dates( true ) && function_exists( 'fcb_purge_page_cache' ) ) {
+		fcb_purge_page_cache();
+	}
+}
+add_action( 'init', 'fcb_maybe_migrate_book_dates', 98 );

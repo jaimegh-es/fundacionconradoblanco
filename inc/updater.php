@@ -172,9 +172,44 @@ function fcb_execute_silent_update() {
 
 	flush_rewrite_rules();
 	fcb_cleanup_files_htaccess();
+	fcb_purge_page_cache();
 
 	return true;
 }
+
+/**
+ * Vacía la caché de páginas (LiteSpeed Cache, WP Rocket, W3TC, WP Super Cache,
+ * WP Fastest Cache) para que un despliegue se vea al momento.
+ */
+function fcb_purge_page_cache() {
+	do_action( 'litespeed_purge_all' );
+	if ( function_exists( 'rocket_clean_domain' ) ) {
+		rocket_clean_domain();
+	}
+	if ( function_exists( 'w3tc_flush_all' ) ) {
+		w3tc_flush_all();
+	}
+	if ( function_exists( 'wp_cache_clear_cache' ) ) {
+		wp_cache_clear_cache();
+	}
+	if ( function_exists( 'wpfc_clear_all_cache' ) ) {
+		wpfc_clear_all_cache( true );
+	}
+}
+
+/**
+ * Despliegue manual (FTP, zip): al detectar una versión nueva del tema, refresca
+ * enlaces permanentes (CPT «libro») y vacía la caché una sola vez.
+ */
+function fcb_on_new_version() {
+	if ( get_option( 'fcb_deployed_version' ) === FCB_VERSION ) {
+		return;
+	}
+	update_option( 'fcb_deployed_version', FCB_VERSION, false );
+	flush_rewrite_rules( false );
+	fcb_purge_page_cache();
+}
+add_action( 'init', 'fcb_on_new_version', 99 );
 
 /**
  * Planificación de Cron Semanal para Actualización Automática.

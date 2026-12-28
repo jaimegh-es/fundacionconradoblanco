@@ -249,15 +249,14 @@ async function start(root) {
     hint.style.left = (coverRight - 18) + 'px';
     hint.style.top = (rect.top - host.top + rect.height / 2) + 'px';
     hint.hidden = false;
+    // Desaparece al pasar la primera página (por gesto, clic, teclado o botones) y no vuelve.
     const hideHint = function () {
       if (hint.hidden) { return; }
       hint.hidden = true;
       try { localStorage.setItem('fcb-reader-hint', '1'); } catch (e) { /* idem */ }
     };
     flip.on('flip', hideHint);
-    bookEl.addEventListener('pointerdown', hideHint, { once: true });
-    document.addEventListener('keydown', hideHint, { once: true });
-    setTimeout(hideHint, 9000);
+    flip.on('changeState', function (e) { if (e.data === 'user_fold' || e.data === 'flipping') { hideHint(); } });
   }
 
   if (!hash && saved > 2 && saved < total) {
@@ -360,6 +359,7 @@ async function start(root) {
   async function renderZoom() {
     const token = ++zoomToken;
     const numbers = currentSpread();
+    zoomEl.classList.add('is-busy');
     freeZoomImages();
     zoomPages.replaceChildren();
     const height = scroller.clientHeight || window.innerHeight;
@@ -380,6 +380,7 @@ async function start(root) {
       imgs[i].src = url;
       imgs[i].classList.remove('is-loading');
     }
+    zoomEl.classList.remove('is-busy');
   }
 
   function openZoom() {

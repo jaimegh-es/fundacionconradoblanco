@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'FCB_VERSION', '1.4.0' );
+define( 'FCB_VERSION', '1.4.1' );
 
 foreach ( array( 'books', 'covers', 'catalog', 'convocatorias', 'tv', 'facebook', 'files', 'updater' ) as $fcb_module ) {
 	require_once get_template_directory() . '/inc/' . $fcb_module . '.php';
@@ -193,7 +193,8 @@ function fcb_customize_register( $wp_customize ) {
 		'fcb_fb_token',
 		array(
 			'label'       => __( 'Facebook: token de acceso de la página', 'fcb' ),
-			'description' => __( 'Token de página de larga duración con permiso de lectura de publicaciones (Meta for Developers). Sin él, la sección solo muestra un enlace a la página.', 'fcb' ),
+			'description' => __( 'Token de página de larga duración con permiso de lectura de publicaciones (Meta for Developers). Sin él, la sección solo muestra un enlace a la página.', 'fcb' )
+				. ( get_option( 'fcb_fb_last_error' ) ? ' ' . sprintf( /* translators: %s: error de Facebook */ __( 'Último error de Facebook: %s', 'fcb' ), esc_html( get_option( 'fcb_fb_last_error' ) ) ) : '' ),
 			'section'     => 'fcb_home',
 			'type'        => 'password',
 		)
