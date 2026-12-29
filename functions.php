@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'FCB_VERSION', '1.4.1' );
+define( 'FCB_VERSION', '1.5.0' );
 
 foreach ( array( 'books', 'covers', 'catalog', 'convocatorias', 'tv', 'facebook', 'files', 'updater' ) as $fcb_module ) {
 	require_once get_template_directory() . '/inc/' . $fcb_module . '.php';

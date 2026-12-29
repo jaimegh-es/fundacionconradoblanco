@@ -60,9 +60,24 @@ async function start(root) {
   }
 
   const total = pdf.numPages;
+  // Los PDF de imprenta traen sangrado y marcas de corte fuera de la página real
+  // (TrimBox): pdf.js las pinta, así que se recorta a esa caja (la lee el servidor).
+  const trim = (cfg.trim || '').split(' ').map(Number);
+
+  function geometry(page) {
+    const v = page.view;
+    const full = { width: v[2] - v[0], height: v[3] - v[1], dx: 0, dy: 0 };
+    if (trim.length !== 4 || trim.some(isNaN) || page.rotate % 360 !== 0) { return full; }
+    const inside = trim[0] >= v[0] - 0.5 && trim[1] >= v[1] - 0.5 && trim[2] <= v[2] + 0.5 && trim[3] <= v[3] + 0.5;
+    const smaller = (trim[0] - v[0]) > 2 || (v[2] - trim[2]) > 2 || (trim[1] - v[1]) > 2 || (v[3] - trim[3]) > 2;
+    return (inside && smaller)
+      ? { width: trim[2] - trim[0], height: trim[3] - trim[1], dx: trim[0] - v[0], dy: v[3] - trim[3] }
+      : full;
+  }
+
   const first = await pdf.getPage(1);
-  const vp1 = first.getViewport({ scale: 1 });
-  const ratio = vp1.width / vp1.height; // ancho / alto de una página
+  const g1 = geometry(first);
+  const ratio = g1.width / g1.height; // ancho / alto de una página
 
   /* ---------- Páginas (vacías: se pintan al acercarse) ---------- */
   const pageEls = [];
@@ -114,11 +129,12 @@ async function start(root) {
 
   async function paint(n, width, asBlob) {
     const page = await pdf.getPage(n);
-    const vp0 = page.getViewport({ scale: 1 });
-    const vp = page.getViewport({ scale: width / vp0.width });
+    const g = geometry(page);
+    const scale = width / g.width;
+    const vp = page.getViewport({ scale: scale, offsetX: -g.dx * scale, offsetY: -g.dy * scale });
     const canvas = document.createElement('canvas');
-    canvas.width = Math.floor(vp.width);
-    canvas.height = Math.floor(vp.height);
+    canvas.width = Math.floor(g.width * scale);
+    canvas.height = Math.floor(g.height * scale);
     const ctx = canvas.getContext('2d', { alpha: false });
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);

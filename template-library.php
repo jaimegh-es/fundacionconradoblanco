@@ -2,9 +2,10 @@
 /**
  * Template Name: Biblioteca (Plantilla de Libros)
  *
- * Biblioteca ordenada: por defecto, de lo más reciente a lo más antiguo y
- * agrupada por año; con buscador, colecciones, orden y vista de cuadrícula o
- * lista (todo se resuelve en el navegador, sin recargar).
+ * Biblioteca en cuatro grupos fijos (Revistas Charín, Antologías Charín, Libros
+ * de Conrado y Otros libros), de lo más reciente a lo más antiguo dentro de cada
+ * uno; con buscador (que cuenta resultados por grupo), orden y vista de
+ * cuadrícula o lista. Todo se resuelve en el navegador, sin recargar.
  *
  * @package fcb
  */
@@ -14,26 +15,20 @@ get_header();
 $books = fcb_get_library_books();
 $total = count( $books );
 
-// Colecciones con libros y cuántos tiene cada una (el orden de la lista es el de importancia).
-$collections = array();
+// Cada libro en su grupo (Revistas Charín, Antologías Charín, Libros de Conrado, Otros libros).
+$groups   = fcb_book_groups();
+$by_group = array_fill_keys( array_keys( $groups ), array() );
 foreach ( $books as $book ) {
-	foreach ( $book['terms'] as $term ) {
-		if ( ! isset( $collections[ $term->slug ] ) ) {
-			$collections[ $term->slug ] = array( 'name' => $term->name, 'count' => 0 );
-		}
-		$collections[ $term->slug ]['count']++;
+	$slug = ! empty( $book['terms'] ) ? $book['terms'][0]->slug : '';
+	if ( ! isset( $groups[ $slug ] ) ) {
+		$slug = fcb_infer_group_slug( $book['title'] );
 	}
+	$by_group[ $slug ][] = $book + array( 'group' => $slug );
 }
-uasort(
-	$collections,
-	static function ( $a, $b ) {
-		return $b['count'] - $a['count'];
-	}
-);
+$by_group = array_filter( $by_group );
 
 $years      = array_filter( wp_list_pluck( $books, 'year' ) );
 $year_range = $years ? ( min( $years ) === max( $years ) ? (string) min( $years ) : min( $years ) . '–' . max( $years ) ) : '';
-$groups     = fcb_group_books_by_year( $books );
 $view       = is_page( 'publicaciones' ) ? 'list' : 'grid';
 ?>
 
@@ -76,7 +71,7 @@ $view       = is_page( 'publicaciones' ) ? 'list' : 'grid';
 					<div class="lib-search">
 						<i data-lucide="search" aria-hidden="true"></i>
 						<label class="screen-reader-text" for="lib-search"><?php esc_html_e( 'Buscar en la biblioteca', 'fcb' ); ?></label>
-						<input type="search" id="lib-search" placeholder="<?php esc_attr_e( 'Buscar por título…', 'fcb' ); ?>" autocomplete="off">
+						<input type="search" id="lib-search" placeholder="<?php esc_attr_e( 'Buscar por título, año o número…', 'fcb' ); ?>" autocomplete="off">
 					</div>
 
 					<div class="lib-tools">
@@ -95,22 +90,20 @@ $view       = is_page( 'publicaciones' ) ? 'list' : 'grid';
 					</div>
 				</div>
 
-				<?php if ( count( $collections ) > 1 ) : ?>
-					<div class="lib-chips" role="group" aria-label="<?php esc_attr_e( 'Colecciones', 'fcb' ); ?>">
-						<button type="button" class="lib-chip" data-coleccion="all" aria-pressed="true"><?php esc_html_e( 'Todas', 'fcb' ); ?> <span><?php echo esc_html( $total ); ?></span></button>
-						<?php foreach ( $collections as $slug => $col ) : ?>
-							<button type="button" class="lib-chip" data-coleccion="<?php echo esc_attr( $slug ); ?>" aria-pressed="false"><?php echo esc_html( $col['name'] ); ?> <span><?php echo esc_html( $col['count'] ); ?></span></button>
-						<?php endforeach; ?>
-					</div>
-				<?php endif; ?>
+				<div class="lib-chips" role="group" aria-label="<?php esc_attr_e( 'Tipo de publicación', 'fcb' ); ?>">
+					<button type="button" class="lib-chip" data-coleccion="all" aria-pressed="true"><?php esc_html_e( 'Todo', 'fcb' ); ?> <span data-count><?php echo esc_html( $total ); ?></span></button>
+					<?php foreach ( $by_group as $slug => $group_books ) : ?>
+						<button type="button" class="lib-chip" data-coleccion="<?php echo esc_attr( $slug ); ?>" aria-pressed="false"><?php echo esc_html( $groups[ $slug ] ); ?> <span data-count><?php echo esc_html( count( $group_books ) ); ?></span></button>
+					<?php endforeach; ?>
+				</div>
 
 				<p class="lib-count" data-lib-count role="status" aria-live="polite"></p>
 
 				<div class="library" data-lib-list data-view="<?php echo esc_attr( $view ); ?>">
-					<?php foreach ( $groups as $year => $group_books ) : ?>
-						<section class="lib-year" data-year-group="<?php echo esc_attr( $year ); ?>">
-							<h2 class="lib-year__title"><?php echo esc_html( '0' === (string) $year ? __( 'Sin fecha', 'fcb' ) : $year ); ?></h2>
-							<div class="lib-year__grid">
+					<?php foreach ( $by_group as $slug => $group_books ) : ?>
+						<section class="lib-group" data-group="<?php echo esc_attr( $slug ); ?>">
+							<h2 class="lib-group__title"><?php echo esc_html( $groups[ $slug ] ); ?></h2>
+							<div class="lib-group__grid">
 								<?php
 								foreach ( $group_books as $book ) {
 									get_template_part( 'template-parts/book-card', null, array( 'book' => $book ) );
@@ -122,8 +115,8 @@ $view       = is_page( 'publicaciones' ) ? 'list' : 'grid';
 				</div>
 
 				<div class="lib-empty" data-lib-empty hidden>
-					<p><?php esc_html_e( 'No hay publicaciones que coincidan con tu búsqueda.', 'fcb' ); ?></p>
-					<button type="button" class="btn btn--outline" data-lib-reset><?php esc_html_e( 'Quitar filtros', 'fcb' ); ?></button>
+					<p data-lib-empty-text><?php esc_html_e( 'No hay publicaciones que coincidan con tu búsqueda.', 'fcb' ); ?></p>
+					<button type="button" class="btn btn--outline" data-lib-reset><?php esc_html_e( 'Ver toda la biblioteca', 'fcb' ); ?></button>
 				</div>
 			</div>
 		<?php else : ?>

@@ -1,7 +1,11 @@
 /**
- * Biblioteca: búsqueda, colecciones, orden y vista (cuadrícula/lista) sin recargar.
- * El HTML ya llega ordenado y agrupado por año desde el servidor; aquí solo se
- * reorganiza. Los filtros viajan en la URL (?q=, ?coleccion=, ?orden=).
+ * Biblioteca: buscador, grupos, orden y vista (cuadrícula/lista) sin recargar.
+ * El HTML ya llega ordenado y agrupado desde el servidor (Revistas Charín,
+ * Antologías Charín, Libros de Conrado, Otros libros); aquí solo se filtra.
+ *
+ * La búsqueda recorre TODA la biblioteca: cada pestaña muestra cuántos
+ * resultados tiene, para que se vea dónde están. Los filtros viajan en la URL
+ * (?q=, ?coleccion=, ?orden=).
  */
 (function () {
   'use strict';
@@ -18,18 +22,23 @@
   var viewButtons = Array.prototype.slice.call(root.querySelectorAll('.lib-view button'));
   var countEl = root.querySelector('[data-lib-count]');
   var emptyEl = root.querySelector('[data-lib-empty]');
-  var noYear = (list.querySelector('[data-year-group="0"] .lib-year__title') || {}).textContent || 'Sin fecha';
+  var emptyText = root.querySelector('[data-lib-empty-text]');
+  var sections = Array.prototype.slice.call(list.querySelectorAll('.lib-group'));
 
   var items = Array.prototype.slice.call(list.querySelectorAll('.book')).map(function (el) {
+    var section = el.closest('.lib-group');
     return {
       el: el,
+      section: section,
+      group: section.dataset.group,
       search: el.dataset.search || '',
       title: (el.querySelector('.book__title') || el).textContent.trim(),
-      year: parseInt(el.dataset.year, 10) || 0,
-      date: el.dataset.date || '',
-      cats: (el.dataset.cats || '').split(' ').filter(Boolean)
+      date: el.dataset.date || ''
     };
   });
+
+  var names = {};
+  chips.forEach(function (chip) { names[chip.dataset.coleccion] = chip.firstChild.textContent.trim(); });
 
   var state = { q: '', coleccion: 'all', orden: 'recent' };
 
@@ -42,68 +51,66 @@
   }
 
   var sorters = {
-    recent: function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : byTitle(a, b); },
+    recent: function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : byTitle(b, a); },
     oldest: function (a, b) { return a.date > b.date ? 1 : a.date < b.date ? -1 : byTitle(a, b); },
     az: byTitle
   };
 
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+
   function render() {
-    var q = normalize(state.q);
-    var visible = items.filter(function (item) {
-      return (!q || item.search.indexOf(q) !== -1) &&
-        (state.coleccion === 'all' || item.cats.indexOf(state.coleccion) !== -1);
-    });
-    visible.sort(sorters[state.orden]);
-
-    var shown = new Set(visible);
-    items.forEach(function (item) { item.el.hidden = !shown.has(item); });
-
-    // Reagrupar: por año salvo en A–Z, que va en una sola lista.
-    var groups = [];
-    visible.forEach(function (item) {
-      var key = state.orden === 'az' ? 'all' : String(item.year);
-      var last = groups[groups.length - 1];
-      if (!last || last.key !== key) {
-        last = { key: key, items: [] };
-        groups.push(last);
-      }
-      last.items.push(item);
+    var words = normalize(state.q).split(' ').filter(Boolean);
+    var matches = items.filter(function (item) {
+      var hay = ' ' + item.search + ' ';
+      // Los números se buscan enteros ("12" no encuentra "2012"); las palabras, por trozos.
+      return words.every(function (w) { return /^\d+$/.test(w) ? hay.indexOf(' ' + w + ' ') !== -1 : hay.indexOf(w) !== -1; });
     });
 
-    var frag = document.createDocumentFragment();
-    groups.forEach(function (group) {
-      var section = document.createElement('section');
-      section.className = 'lib-year';
-      if (group.key !== 'all') {
-        var h = document.createElement('h2');
-        h.className = 'lib-year__title';
-        h.textContent = group.key === '0' ? noYear : group.key;
-        section.appendChild(h);
-      }
-      var grid = document.createElement('div');
-      grid.className = 'lib-year__grid';
-      group.items.forEach(function (item) { grid.appendChild(item.el); });
-      section.appendChild(grid);
-      frag.appendChild(section);
+    // Cuántos resultados tiene cada pestaña (con la búsqueda actual).
+    var perGroup = {};
+    matches.forEach(function (item) { perGroup[item.group] = (perGroup[item.group] || 0) + 1; });
+    chips.forEach(function (chip) {
+      var key = chip.dataset.coleccion;
+      var n = key === 'all' ? matches.length : (perGroup[key] || 0);
+      chip.querySelector('[data-count]').textContent = n;
+      chip.classList.toggle('is-empty', n === 0);
     });
 
-    // Los ocultos se aparcan en un contenedor oculto para conservar sus nodos.
-    var parking = list.querySelector('.lib-parking');
-    if (!parking) {
-      parking = document.createElement('div');
-      parking.className = 'lib-parking';
-      parking.hidden = true;
-    }
-    items.forEach(function (item) { if (!shown.has(item)) { parking.appendChild(item.el); } });
+    var shown = matches.filter(function (item) { return state.coleccion === 'all' || item.group === state.coleccion; });
+    var shownSet = new Set(shown);
 
-    list.replaceChildren(frag, parking);
+    // Orden dentro de cada grupo y visibilidad.
+    var sorter = sorters[state.orden];
+    sections.forEach(function (section) {
+      var grid = section.querySelector('.lib-group__grid');
+      var inGroup = items.filter(function (item) { return item.section === section; }).sort(sorter);
+      inGroup.forEach(function (item) {
+        item.el.hidden = !shownSet.has(item);
+        grid.appendChild(item.el);
+      });
+      var visible = inGroup.filter(function (item) { return shownSet.has(item); }).length;
+      section.hidden = visible === 0;
+      var title = section.querySelector('.lib-group__title');
+      var badge = title.querySelector('span');
+      if (!badge) { badge = document.createElement('span'); title.appendChild(badge); }
+      badge.textContent = visible;
+    });
 
-    if (emptyEl) { emptyEl.hidden = visible.length > 0; }
+    // Mensajes.
+    var searching = words.length > 0;
     if (countEl) {
-      var filtered = q || state.coleccion !== 'all';
-      countEl.textContent = filtered
-        ? visible.length + (visible.length === 1 ? ' publicación' : ' publicaciones')
-        : '';
+      countEl.textContent = searching ? plural(matches.length, 'resultado', 'resultados') + ' en toda la biblioteca' : '';
+    }
+    if (emptyEl) {
+      emptyEl.hidden = shown.length > 0;
+      if (!emptyEl.hidden && emptyText) {
+        if (matches.length) {
+          var groupName = names[state.coleccion] || '';
+          emptyText.textContent = 'No hay resultados en «' + groupName + '», pero hay ' + plural(matches.length, 'resultado', 'resultados') + ' en otras secciones.';
+        } else {
+          emptyText.textContent = 'No encontramos nada para «' + state.q + '».';
+        }
+      }
     }
     syncUrl();
   }
@@ -167,7 +174,5 @@
     });
   }
 
-  if (state.q || state.coleccion !== 'all' || state.orden !== 'recent') {
-    render();
-  }
+  render();
 })();

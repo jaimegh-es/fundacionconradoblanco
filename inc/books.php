@@ -50,7 +50,7 @@ function fcb_register_books_cpt() {
 			'has_archive'        => true,
 			'hierarchical'       => false,
 			'menu_icon'          => 'dashicons-book-alt',
-			'supports'           => array( 'title', 'thumbnail', 'excerpt' ),
+			'supports'           => array( 'title' ),
 			'show_in_rest'       => true,
 		)
 	);
@@ -69,6 +69,8 @@ function fcb_register_books_cpt() {
 				'search_items'  => __( 'Buscar colecciones', 'fcb' ),
 			),
 			'rewrite'           => array( 'slug' => 'categoria-libro' ),
+			'show_in_menu'      => false, // los grupos son fijos: se eligen desde la ficha del libro.
+			'meta_box_cb'       => false,
 			'hierarchical'      => true,
 			'show_in_rest'      => true,
 			'show_admin_column' => true,
@@ -250,48 +252,39 @@ function fcb_get_library_books( $args = array() ) {
 }
 
 /**
- * Agrupa libros ya ordenados por año (más reciente primero).
+ * Grupos fijos de la biblioteca, en el orden en que se muestran.
+ *
+ * @return string[] slug => nombre
  */
-function fcb_group_books_by_year( array $books ) {
-	$groups = array();
-	foreach ( $books as $book ) {
-		$key = $book['year'] ? (string) $book['year'] : '0';
-		if ( ! isset( $groups[ $key ] ) ) {
-			$groups[ $key ] = array();
-		}
-		$groups[ $key ][] = $book;
-	}
-	krsort( $groups, SORT_NUMERIC );
-	return $groups;
+function fcb_book_groups() {
+	return array(
+		'revistas-charin'   => __( 'Revistas Charín', 'fcb' ),
+		'antologias-charin' => __( 'Antologías Charín', 'fcb' ),
+		'libros-de-conrado' => __( 'Libros de Conrado', 'fcb' ),
+		'otros-libros'      => __( 'Otros libros', 'fcb' ),
+	);
 }
 
 /**
- * Colección sugerida según el título (para organizar libros sin colección).
- * Devuelve el slug de un término existente o por defecto "otras-publicaciones".
+ * Grupo que le corresponde a un libro según su título.
  */
-function fcb_infer_collection_slug( $title ) {
+function fcb_infer_group_slug( $title ) {
 	$t = fcb_normalize_title( $title );
 
-	if ( preg_match( '/^actas\b/', $t ) ) {
-		return 'actas';
-	}
-	if ( false !== strpos( $t, 'capiteles' ) ) {
-		return 'capiteles-para-la-historia-banezana';
-	}
-	if ( preg_match( '/\brevista\b/', $t ) || preg_match( '/^charin \d/', $t ) ) {
-		return 'revistas';
+	if ( preg_match( '/\b(capiteles|conradosias)\b/', $t ) || false !== strpos( $t, 'biografia conrado' ) ) {
+		return 'libros-de-conrado';
 	}
 	if ( preg_match( '/\bantologia\b/', $t ) || preg_match( '/^corazon de\b/', $t ) ) {
-		return 'corazones';
+		return 'antologias-charin';
 	}
-	if ( preg_match( '/\b(estetica|parroquias|convento|albergue|cronistas|restauraciones|villamontan)\b/', $t ) ) {
-		return 'investigacion';
+	if ( false !== strpos( $t, 'charin' ) || preg_match( '/^revista\b/', $t ) ) {
+		return 'revistas-charin';
 	}
-	return 'otras-publicaciones';
+	return 'otros-libros';
 }
 
 /* -------------------------------------------------------------------------
- * Meta box del editor
+ * Pantalla de edición del libro: una sola ficha
  * ---------------------------------------------------------------------- */
 
 function fcb_add_libro_meta_boxes() {
@@ -299,45 +292,138 @@ function fcb_add_libro_meta_boxes() {
 }
 add_action( 'add_meta_boxes', 'fcb_add_libro_meta_boxes' );
 
+/**
+ * Solo queda la ficha y el cuadro de publicar: fuera SEO, extracto, slug,
+ * campos personalizados y cualquier cosa que añadan otros plugins.
+ */
+function fcb_strip_libro_meta_boxes() {
+	global $wp_meta_boxes;
+	if ( empty( $wp_meta_boxes['libro'] ) ) {
+		return;
+	}
+	$keep = array( 'fcb_libro_details', 'submitdiv' );
+	foreach ( $wp_meta_boxes['libro'] as $context => $priorities ) {
+		foreach ( (array) $priorities as $priority => $boxes ) {
+			foreach ( (array) $boxes as $id => $box ) {
+				if ( ! in_array( $id, $keep, true ) ) {
+					unset( $wp_meta_boxes['libro'][ $context ][ $priority ][ $id ] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride
+				}
+			}
+		}
+	}
+}
+add_action( 'add_meta_boxes', 'fcb_strip_libro_meta_boxes', 99999 );
+
+/**
+ * Yoast SEO no tiene nada que hacer con los libros (ni caja, ni columnas).
+ */
+function fcb_yoast_skip_libro( $types ) {
+	unset( $types['libro'] );
+	return $types;
+}
+add_filter( 'wpseo_accessible_post_types', 'fcb_yoast_skip_libro' );
+
+/**
+ * Mensajes de WordPress con «libro» en vez de «entrada».
+ */
+function fcb_libro_updated_messages( $messages ) {
+	$view = '';
+	global $post;
+	if ( $post && 'libro' === $post->post_type && 'publish' === $post->post_status ) {
+		$view = ' <a href="' . esc_url( get_permalink( $post ) ) . '">' . esc_html__( 'Ver el libro', 'fcb' ) . '</a>';
+	}
+	$messages['libro'] = array_fill( 0, 11, '' );
+	$messages['libro'][1]  = __( 'Libro actualizado.', 'fcb' ) . $view;
+	$messages['libro'][4]  = __( 'Libro actualizado.', 'fcb' ) . $view;
+	$messages['libro'][6]  = __( 'Libro publicado.', 'fcb' ) . $view;
+	$messages['libro'][7]  = __( 'Libro guardado.', 'fcb' );
+	$messages['libro'][10] = __( 'Borrador actualizado.', 'fcb' );
+	return $messages;
+}
+add_filter( 'post_updated_messages', 'fcb_libro_updated_messages' );
+
+function fcb_libro_title_placeholder( $text, $post ) {
+	return ( $post && 'libro' === $post->post_type ) ? __( 'Título del libro', 'fcb' ) : $text;
+}
+add_filter( 'enter_title_here', 'fcb_libro_title_placeholder', 10, 2 );
+
 function fcb_libro_meta_box_callback( $post ) {
 	wp_nonce_field( 'fcb_save_libro_meta', 'fcb_libro_meta_nonce' );
 
-	$data = fcb_book_data( $post );
-	$date = $data['date'];
+	$data      = fcb_book_data( $post );
+	$groups    = fcb_book_groups();
+	$current   = fcb_book_collection( $post->ID );
+	$group     = $current ? $current->slug : '';
+	$thumb_id  = (int) get_post_thumbnail_id( $post->ID );
+	$cover_url = $thumb_id ? wp_get_attachment_image_url( $thumb_id, 'medium' ) : $data['cover_url'];
+	$pdf_name  = $data['pdf'] ? rawurldecode( basename( (string) wp_parse_url( $data['pdf'], PHP_URL_PATH ) ) ) : '';
+	$is_new    = 'auto-draft' === $post->post_status;
 	?>
-	<div class="fcb-metabox">
-		<div class="fcb-metabox__row">
-			<div class="fcb-field">
-				<label for="fcb_libro_date"><?php esc_html_e( 'Fecha de publicación', 'fcb' ); ?></label>
-				<input type="date" id="fcb_libro_date" name="fcb_libro_date" value="<?php echo esc_attr( $date ); ?>">
-				<p class="description"><?php esc_html_e( 'Ordena la biblioteca de más nuevo a más antiguo. Si solo conoces el año, pon el 1 de enero.', 'fcb' ); ?></p>
+	<div class="fcb-book" data-fcb-book>
+		<input type="hidden" id="fcb_libro_pdf" name="fcb_libro_pdf" value="<?php echo esc_url( $data['pdf'] ); ?>">
+		<input type="hidden" id="fcb_libro_cover_id" name="fcb_libro_cover_id" value="<?php echo esc_attr( $thumb_id ); ?>">
+
+		<div class="fcb-book__side">
+			<div class="fcb-cover" data-fcb-cover data-state="<?php echo $cover_url ? 'ready' : 'empty'; ?>">
+				<img src="<?php echo esc_url( (string) $cover_url ); ?>" alt="" <?php echo $cover_url ? '' : 'hidden'; ?>>
+				<span class="fcb-cover__empty"><span class="dashicons dashicons-book-alt" aria-hidden="true"></span><?php esc_html_e( 'La portada aparecerá aquí al subir el PDF', 'fcb' ); ?></span>
+				<span class="fcb-cover__busy" aria-hidden="true"></span>
 			</div>
-			<div class="fcb-field">
-				<label for="fcb_libro_edition"><?php esc_html_e( 'Edición (texto visible)', 'fcb' ); ?></label>
-				<input type="text" id="fcb_libro_edition" name="fcb_libro_edition" value="<?php echo esc_attr( $data['edition'] ); ?>" placeholder="<?php esc_attr_e( 'Ej.: 2ª Edit. Monte Riego', 'fcb' ); ?>">
-				<p class="description"><?php esc_html_e( 'Opcional. Si lo dejas vacío se muestra solo el año.', 'fcb' ); ?></p>
-			</div>
+			<p class="fcb-book__cover-actions">
+				<button type="button" class="button-link" data-fcb-cover-media><?php esc_html_e( 'Elegir otra imagen', 'fcb' ); ?></button>
+				<button type="button" class="button-link" data-fcb-cover-regen <?php echo $data['pdf'] ? '' : 'hidden'; ?>><?php esc_html_e( 'Volver a generar desde el PDF', 'fcb' ); ?></button>
+			</p>
 		</div>
 
-		<div class="fcb-field">
-			<label for="fcb_libro_pdf"><?php esc_html_e( 'Archivo PDF', 'fcb' ); ?></label>
-			<div class="fcb-field__inline">
-				<input type="url" id="fcb_libro_pdf" name="fcb_libro_pdf" value="<?php echo esc_url( $data['pdf'] ); ?>" placeholder="https://…/libro.pdf">
-				<button type="button" class="button" data-fcb-media="#fcb_libro_pdf" data-fcb-media-type="application/pdf"><?php esc_html_e( 'Elegir de la mediateca', 'fcb' ); ?></button>
+		<div class="fcb-book__main">
+			<div class="fcb-drop" data-fcb-drop data-state="<?php echo $data['pdf'] ? 'done' : 'idle'; ?>">
+				<input type="file" id="fcb-pdf-file" accept="application/pdf,.pdf" hidden>
+				<div class="fcb-drop__idle">
+					<span class="dashicons dashicons-media-document" aria-hidden="true"></span>
+					<strong><?php echo esc_html( $is_new ? __( 'Empieza subiendo el PDF del libro', 'fcb' ) : __( 'Subir el PDF del libro', 'fcb' ) ); ?></strong>
+					<span><?php esc_html_e( 'Arrástralo aquí o', 'fcb' ); ?> <button type="button" class="button-link" data-fcb-pick><?php esc_html_e( 'elige el archivo', 'fcb' ); ?></button></span>
+				</div>
+				<div class="fcb-drop__busy">
+					<strong data-fcb-drop-name></strong>
+					<div class="fcb-progress"><div class="fcb-progress__bar" data-fcb-bar></div></div>
+					<span data-fcb-drop-msg></span>
+				</div>
+				<div class="fcb-drop__done">
+					<span class="dashicons dashicons-yes-alt" aria-hidden="true"></span>
+					<span><strong data-fcb-file><?php echo esc_html( $pdf_name ); ?></strong><br><small><?php esc_html_e( 'PDF subido. Se puede leer online y descargar.', 'fcb' ); ?></small></span>
+					<button type="button" class="button" data-fcb-pick><?php esc_html_e( 'Cambiar PDF', 'fcb' ); ?></button>
+				</div>
 			</div>
-			<p class="description"><?php esc_html_e( 'El libro se lee en nuestro visor de páginas a partir de este PDF, y también se puede descargar. Preferible un PDF alojado en este mismo sitio.', 'fcb' ); ?></p>
+
+			<ul class="fcb-checks" data-fcb-checks aria-live="polite">
+				<li data-check="pdf" class="<?php echo $data['pdf'] ? 'is-done' : ''; ?>"><?php esc_html_e( 'PDF subido', 'fcb' ); ?></li>
+				<li data-check="cover" class="<?php echo $cover_url ? 'is-done' : ''; ?>"><span data-fcb-cover-text><?php echo $cover_url ? esc_html__( 'Portada lista', 'fcb' ) : esc_html__( 'Portada pendiente', 'fcb' ); ?></span></li>
+			</ul>
+
+			<div class="notice notice-warning inline fcb-dupe" data-fcb-dupe hidden><p></p></div>
+
+			<div class="fcb-book__title" data-fcb-title-slot></div>
+
+			<div class="fcb-book__row">
+				<div class="fcb-field">
+					<label for="fcb_libro_group"><?php esc_html_e( 'Tipo de publicación', 'fcb' ); ?></label>
+					<select id="fcb_libro_group" name="fcb_libro_group">
+						<?php foreach ( $groups as $slug => $name ) : ?>
+							<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( $group ? $group : 'otros-libros', $slug ); ?>><?php echo esc_html( $name ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</div>
+				<div class="fcb-field">
+					<label for="fcb_libro_year"><?php esc_html_e( 'Año', 'fcb' ); ?></label>
+					<input type="number" id="fcb_libro_year" name="fcb_libro_year" min="1900" max="2100" value="<?php echo ( $data['year'] && ! $is_new ) ? esc_attr( $data['year'] ) : ''; ?>" placeholder="<?php echo esc_attr( gmdate( 'Y' ) ); ?>">
+				</div>
+				<div class="fcb-field fcb-field--grow">
+					<label for="fcb_libro_edition"><?php esc_html_e( 'Edición (opcional)', 'fcb' ); ?></label>
+					<input type="text" id="fcb_libro_edition" name="fcb_libro_edition" value="<?php echo esc_attr( $data['edition'] ); ?>" placeholder="<?php esc_attr_e( 'Ej.: 2ª edición', 'fcb' ); ?>">
+				</div>
+			</div>
+			<p class="description"><?php esc_html_e( 'Cuando todo esté listo, pulsa «Publicar» (a la derecha).', 'fcb' ); ?></p>
 		</div>
-
-		<details class="fcb-metabox__advanced"<?php echo ( $data['ebook'] && ! $data['pdf'] ) ? ' open' : ''; ?>>
-			<summary><?php esc_html_e( 'Avanzado: visor externo', 'fcb' ); ?></summary>
-			<div class="fcb-field">
-				<label for="fcb_libro_ebook"><?php esc_html_e( 'URL de un visor externo', 'fcb' ); ?></label>
-				<input type="url" id="fcb_libro_ebook" name="fcb_libro_ebook" value="<?php echo esc_url( $data['ebook'] ); ?>" placeholder="https://…">
-				<p class="description"><?php esc_html_e( 'Solo se usa si el libro no tiene PDF. Las direcciones del antiguo plugin 3D FlipBook ya no son necesarias.', 'fcb' ); ?></p>
-			</div>
-		</details>
-
-		<p class="description"><?php esc_html_e( 'La portada es la imagen destacada (columna derecha). Si no la subes, se puede generar automáticamente desde el PDF en Biblioteca → Mantenimiento.', 'fcb' ); ?></p>
 	</div>
 	<?php
 }
@@ -356,18 +442,42 @@ function fcb_save_libro_meta( $post_id ) {
 	if ( isset( $_POST['fcb_libro_pdf'] ) ) {
 		update_post_meta( $post_id, '_fcb_libro_pdf', esc_url_raw( wp_unslash( $_POST['fcb_libro_pdf'] ) ) );
 	}
-	if ( isset( $_POST['fcb_libro_ebook'] ) ) {
-		update_post_meta( $post_id, '_fcb_libro_ebook', esc_url_raw( wp_unslash( $_POST['fcb_libro_ebook'] ) ) );
-	}
 	if ( isset( $_POST['fcb_libro_edition'] ) ) {
 		update_post_meta( $post_id, '_fcb_libro_edition', sanitize_text_field( wp_unslash( $_POST['fcb_libro_edition'] ) ) );
 	}
 
-	if ( ! empty( $_POST['fcb_libro_date'] ) ) {
-		$date = sanitize_text_field( wp_unslash( $_POST['fcb_libro_date'] ) );
-		if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
-			fcb_set_book_date( $post_id, $date );
+	// Portada: el adjunto elegido (o generado) es la imagen destacada.
+	if ( isset( $_POST['fcb_libro_cover_id'] ) ) {
+		$cover = absint( $_POST['fcb_libro_cover_id'] );
+		if ( $cover && 'attachment' === get_post_type( $cover ) ) {
+			fcb_attach_book_cover( $post_id, $cover );
 		}
+	}
+
+	// Grupo: el elegido, o el que sugiere el título.
+	$groups = fcb_book_groups();
+	$slug   = isset( $_POST['fcb_libro_group'] ) ? sanitize_key( wp_unslash( $_POST['fcb_libro_group'] ) ) : '';
+	if ( ! isset( $groups[ $slug ] ) ) {
+		$slug = fcb_infer_group_slug( get_the_title( $post_id ) );
+	}
+	$terms = fcb_ensure_book_groups();
+	if ( isset( $terms[ $slug ] ) ) {
+		wp_set_object_terms( $post_id, array( $terms[ $slug ] ), 'categoria-libro' );
+	}
+
+	// Año: se conserva el día y mes que ya tuviera el libro.
+	$year = isset( $_POST['fcb_libro_year'] ) ? absint( $_POST['fcb_libro_year'] ) : 0;
+	if ( $year >= 1900 && $year <= 2100 ) {
+		$old  = (string) get_post_meta( $post_id, '_fcb_libro_date', true );
+		$tail = preg_match( '/^\d{4}(-\d{2}-\d{2})$/', $old, $m ) ? $m[1] : '-01-01';
+		fcb_set_book_date( $post_id, $year . $tail );
+	} elseif ( '' === (string) get_post_meta( $post_id, '_fcb_libro_date', true ) ) {
+		fcb_set_book_date( $post_id, gmdate( 'Y-m-d' ) );
+	}
+
+	// La biblioteca y la portada se ven en caché: que el cambio salga al momento.
+	if ( 'publish' === get_post_status( $post_id ) && function_exists( 'fcb_purge_page_cache' ) ) {
+		fcb_purge_page_cache();
 	}
 }
 add_action( 'save_post_libro', 'fcb_save_libro_meta' );
@@ -415,7 +525,7 @@ function fcb_libro_columns( $columns ) {
 			$new['archivos'] = __( 'Archivos', 'fcb' );
 			continue;
 		}
-		$new[ $key ] = $label;
+		$new[ $key ] = 'taxonomy-categoria-libro' === $key ? __( 'Tipo', 'fcb' ) : $label;
 	}
 	return $new;
 }
@@ -459,7 +569,7 @@ function fcb_libro_sortable_columns( $columns ) {
 add_filter( 'manage_edit-libro_sortable_columns', 'fcb_libro_sortable_columns' );
 
 /**
- * - Listado del admin: por defecto, fecha real descendente; filtros ?fcb_filter=…
+ * - Listado del admin: por defecto, fecha real descendente.
  * - Front: los archivos de libros siguen el mismo orden.
  */
 function fcb_libro_pre_get_posts( $query ) {
@@ -478,11 +588,6 @@ function fcb_libro_pre_get_posts( $query ) {
 		} elseif ( 'fcb_year' === $query->get( 'orderby' ) ) {
 			$query->set( 'orderby', 'date' );
 		}
-
-		$filter = isset( $_GET['fcb_filter'] ) ? sanitize_key( wp_unslash( $_GET['fcb_filter'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
-		if ( $filter ) {
-			fcb_apply_book_filter( $query, $filter );
-		}
 		return;
 	}
 
@@ -494,92 +599,53 @@ function fcb_libro_pre_get_posts( $query ) {
 add_action( 'pre_get_posts', 'fcb_libro_pre_get_posts' );
 
 /**
- * Filtros de "cosas por arreglar" (enlazados desde el panel de la biblioteca).
- */
-function fcb_apply_book_filter( $query, $filter ) {
-	switch ( $filter ) {
-		case 'sin_portada':
-			$query->set(
-				'meta_query',
-				array(
-					'relation' => 'AND',
-					array(
-						'key'     => '_thumbnail_id',
-						'compare' => 'NOT EXISTS',
-					),
-					array(
-						'relation' => 'OR',
-						array(
-							'key'     => '_fcb_libro_cover_url',
-							'compare' => 'NOT EXISTS',
-						),
-						array(
-							'key'     => '_fcb_libro_cover_url',
-							'value'   => '',
-						),
-					),
-				)
-			);
-			break;
-		case 'sin_pdf':
-			$query->set(
-				'meta_query',
-				array(
-					'relation' => 'OR',
-					array(
-						'key'     => '_fcb_libro_pdf',
-						'compare' => 'NOT EXISTS',
-					),
-					array(
-						'key'   => '_fcb_libro_pdf',
-						'value' => '',
-					),
-				)
-			);
-			break;
-		case 'sin_coleccion':
-			$query->set(
-				'tax_query',
-				array(
-					array(
-						'taxonomy' => 'categoria-libro',
-						'operator' => 'NOT EXISTS',
-					),
-				)
-			);
-			break;
-		case 'sin_fecha':
-			$query->set(
-				'meta_query',
-				array(
-					'relation' => 'OR',
-					array(
-						'key'     => '_fcb_libro_date',
-						'compare' => 'NOT EXISTS',
-					),
-					array(
-						'key'   => '_fcb_libro_date',
-						'value' => '',
-					),
-				)
-			);
-			break;
-	}
-}
-
-/**
- * Estilos del listado/editor de libros (pastillas y metabox).
+ * Estilos del listado y de la pantalla de edición de libros.
  */
 function fcb_admin_libro_assets( $hook ) {
 	$screen = get_current_screen();
 	if ( ! $screen || 'libro' !== $screen->post_type ) {
 		return;
 	}
-	wp_enqueue_style( 'fcb-admin', get_template_directory_uri() . '/assets/admin/fcb-admin.css', array(), fcb_asset_version( 'assets/admin/fcb-admin.css' ) );
+	$dir = get_template_directory_uri();
+	wp_enqueue_style( 'fcb-admin', $dir . '/assets/admin/fcb-admin.css', array(), fcb_asset_version( 'assets/admin/fcb-admin.css' ) );
 
 	if ( in_array( $hook, array( 'post.php', 'post-new.php' ), true ) ) {
-		wp_enqueue_media();
-		wp_enqueue_script( 'fcb-admin-metabox', get_template_directory_uri() . '/assets/admin/fcb-metabox.js', array(), fcb_asset_version( 'assets/admin/fcb-metabox.js' ), true );
+		global $post;
+		wp_enqueue_media( array( 'post' => $post ? $post->ID : 0 ) );
+		wp_enqueue_script( 'fcb-book', $dir . '/assets/admin/fcb-book.js', array(), fcb_asset_version( 'assets/admin/fcb-book.js' ), true );
+		wp_localize_script(
+			'fcb-book',
+			'fcbBook',
+			array(
+				'ajax'      => admin_url( 'admin-ajax.php' ),
+				'nonce'     => wp_create_nonce( 'fcb_admin' ),
+				'bookId'    => $post ? (int) $post->ID : 0,
+				'maxUpload' => (int) wp_max_upload_size(),
+				'pdfjs'     => $dir . '/assets/vendor/pdfjs/pdf.min.js',
+				'pdfWorker' => $dir . '/assets/vendor/pdfjs/pdf.worker.min.js',
+				'trim'      => $post ? fcb_book_trim( $post->ID ) : '',
+				'groups'    => array_keys( fcb_book_groups() ),
+				'i18n'      => array(
+					'notPdf'      => __( 'Ese archivo no es un PDF.', 'fcb' ),
+					/* translators: 1: tamaño del archivo 2: tamaño máximo */
+					'tooBig'      => __( 'El PDF pesa %1$s y este sitio admite hasta %2$s. Comprímelo y vuelve a intentarlo.', 'fcb' ),
+					'uploading'   => __( 'Subiendo el PDF…', 'fcb' ),
+					'processing'  => __( 'Guardando el PDF en la mediateca…', 'fcb' ),
+					'covering'    => __( 'Generando la portada…', 'fcb' ),
+					'coverReady'  => __( 'La portada ya está lista', 'fcb' ),
+					'coverFail'   => __( 'No se pudo generar la portada. Elige una imagen a mano.', 'fcb' ),
+					'coverPend'   => __( 'Portada pendiente', 'fcb' ),
+					'uploaded'    => __( 'PDF subido', 'fcb' ),
+					'fail'        => __( 'No se pudo subir el PDF. Inténtalo de nuevo.', 'fcb' ),
+					'busy'        => __( 'Todavía se está preparando el libro. Espera unos segundos y pulsa de nuevo.', 'fcb' ),
+					'leave'       => __( 'Se está subiendo el PDF. Si sales ahora se perderá.', 'fcb' ),
+					'useCover'    => __( 'Usar como portada', 'fcb' ),
+					'coverTitle'  => __( 'Portada del libro', 'fcb' ),
+					'dupeOpen'    => __( 'Abrir ese libro', 'fcb' ),
+					'dupeText'    => __( 'Ya existe un libro parecido:', 'fcb' ),
+				),
+			)
+		);
 	}
 }
 add_action( 'admin_enqueue_scripts', 'fcb_admin_libro_assets' );

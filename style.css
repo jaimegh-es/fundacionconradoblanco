@@ -3,7 +3,7 @@ Theme Name: Fundación Conrado Blanco
 Theme URI: https://inled.es
 Author: Inled Group
 Description: Tema a medida para la Fundación Conrado Blanco. Portada con hero de video, convocatorias con estado, noticias, biblioteca con visor propio y Fundación TV.
-Version: 1.4.1
+Version: 1.5.0
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
@@ -938,19 +938,21 @@ html.js .section .fb-carousel {
 .lib-chip span { font-size: 0.78rem; font-weight: 600; opacity: .7; }
 .lib-chip:hover { color: var(--fcb-ink); }
 .lib-chip[aria-pressed="true"] { color: var(--fcb-green); border-bottom-color: var(--fcb-green); }
+.lib-chip.is-empty { opacity: .45; }
 
 .lib-count { margin: 14px 0 0; min-height: 22px; font-size: 0.9rem; font-weight: 600; color: var(--fcb-muted); }
 
-.lib-year { margin: 44px 0 0; }
-.lib-year__title { margin: 0 0 22px; font-size: 2rem; font-weight: 300; line-height: 1.1; letter-spacing: -0.02em; color: var(--fcb-green); }
-.lib-year__grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px 24px; }
-.lib-parking { display: none; }
+.lib-group { margin: 44px 0 0; }
+.lib-group__title { margin: 0 0 22px; font-size: 2rem; font-weight: 300; line-height: 1.1; letter-spacing: -0.02em; color: var(--fcb-green); }
+.lib-group__grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px 24px; }
+.lib-group[hidden] { display: none; }
+.lib-group__title span { margin-left: 10px; font-size: 1rem; font-weight: 400; color: var(--fcb-muted); letter-spacing: 0; }
 
 .lib-empty { text-align: center; padding: 56px 0; color: var(--fcb-muted); }
 .lib-empty .btn { margin-top: 10px; }
 
 /* Vista de lista: filas abiertas */
-.library[data-view="list"] .lib-year__grid { grid-template-columns: 1fr; gap: 6px; }
+.library[data-view="list"] .lib-group__grid { grid-template-columns: 1fr; gap: 6px; }
 .library[data-view="list"] .book { flex-direction: row; align-items: center; gap: 20px; padding: 8px 0; }
 .library[data-view="list"] .book__cover { flex: none; width: 52px; }
 .library[data-view="list"] .book__cover-hint { display: none; }
@@ -1064,7 +1066,7 @@ html.tv-open { overflow: hidden; }
 /* ---------- Adaptación ---------- */
 @media (max-width: 1024px) {
   .fb-post { flex-basis: calc((100% - 40px) / 3); }
-  .books-row, .lib-year__grid { grid-template-columns: repeat(3, 1fr); }
+  .books-row, .lib-group__grid { grid-template-columns: repeat(3, 1fr); }
   .tv-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
@@ -1115,9 +1117,9 @@ html.tv-open { overflow: hidden; }
   .lib-sort { flex: 1; }
   .lib-sort select { width: 100%; }
   .lib-chips { gap: 4px 22px; margin-top: 14px; }
-  .lib-year { margin-top: 32px; }
-  .lib-year__title { font-size: 1.7rem; margin-bottom: 16px; }
-  .lib-year__grid { grid-template-columns: repeat(2, 1fr); gap: 26px 14px; }
+  .lib-group { margin-top: 32px; }
+  .lib-group__title { font-size: 1.7rem; margin-bottom: 16px; }
+  .lib-group__grid { grid-template-columns: repeat(2, 1fr); gap: 26px 14px; }
   .book__body { padding-top: 12px; }
   .book__title { font-size: 0.95rem; }
   .book__collection { display: none; }
@@ -1125,7 +1127,7 @@ html.tv-open { overflow: hidden; }
   .btn-book { font-size: 0.88rem; }
   .btn-book--pdf span { display: none; }
   .book__cover-hint { display: none; }
-  .library[data-view="list"] .lib-year__grid { grid-template-columns: 1fr; gap: 4px; }
+  .library[data-view="list"] .lib-group__grid { grid-template-columns: 1fr; gap: 4px; }
   .library[data-view="list"] .book { gap: 14px; align-items: flex-start; }
   .library[data-view="list"] .book__cover { width: 52px; }
   .library[data-view="list"] .book__body { gap: 4px 10px; align-items: center; }

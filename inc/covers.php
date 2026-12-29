@@ -1,8 +1,10 @@
 <?php
 /**
- * Portadas de libros: ruta local del PDF y generación en el servidor
- * (Imagick / Ghostscript / pdftoppm). La vía principal es la del navegador
- * (assets/admin/fcb-admin.js con pdf.js); esta es el respaldo.
+ * Portadas y PDF de los libros: ruta local del PDF, portada asignada y recorte
+ * de las guías de impresión (TrimBox).
+ *
+ * La portada se genera en el navegador de quien sube el libro, con pdf.js
+ * (assets/admin/fcb-book.js); aquí solo se guarda.
  *
  * @package fcb
  */
@@ -48,99 +50,6 @@ function fcb_pdf_local_path( $url ) {
 }
 
 /**
- * ¿Está disponible exec()?
- */
-function fcb_is_exec_enabled() {
-	if ( ! function_exists( 'exec' ) ) {
-		return false;
-	}
-	$disabled = array_map( 'trim', explode( ',', (string) ini_get( 'disable_functions' ) ) );
-	return ! in_array( 'exec', $disabled, true );
-}
-
-/**
- * Capacidades del servidor para generar portadas (se muestra en el panel).
- */
-function fcb_server_cover_capabilities() {
-	return array(
-		'imagick'   => class_exists( 'Imagick' ),
-		'exec'      => fcb_is_exec_enabled(),
-		'pdftotext' => fcb_is_exec_enabled() && '' !== trim( (string) @shell_exec( 'command -v pdftotext 2>/dev/null' ) ), // phpcs:ignore WordPress.PHP.NoSilencedErrors
-	);
-}
-
-/**
- * Genera la portada de un libro con la primera página de su PDF (servidor).
- *
- * @param string $pdf_path Ruta física al PDF.
- * @param int    $post_id  Libro.
- * @return int|WP_Error ID del adjunto.
- */
-function fcb_generate_cover_from_pdf( $pdf_path, $post_id ) {
-	if ( ! $pdf_path || ! file_exists( $pdf_path ) ) {
-		return new WP_Error( 'file_not_found', __( 'El PDF no existe en el disco.', 'fcb' ) );
-	}
-
-	$name      = sanitize_file_name( pathinfo( $pdf_path, PATHINFO_FILENAME ) ) . '-portada';
-	$temp_base = trailingslashit( get_temp_dir() ) . $name;
-	$temp_jpg  = $temp_base . '.jpg';
-	$created   = false;
-
-	if ( class_exists( 'Imagick' ) ) {
-		try {
-			$im = new Imagick();
-			$im->setResolution( 150, 150 );
-			$im->readImage( $pdf_path . '[0]' );
-			$im->setImageBackgroundColor( 'white' );
-			$im   = $im->mergeImageLayers( Imagick::LAYERMETHOD_FLATTEN );
-			$im->setImageFormat( 'jpeg' );
-			$im->setImageCompressionQuality( 85 );
-			$im->thumbnailImage( 900, 0 );
-			$im->writeImage( $temp_jpg );
-			$im->clear();
-			$created = file_exists( $temp_jpg );
-		} catch ( Exception $e ) {
-			$created = false; // políticas de ImageMagick restrictivas: probar con exec.
-		}
-	}
-
-	if ( ! $created && fcb_is_exec_enabled() ) {
-		$in  = escapeshellarg( $pdf_path );
-		$out = escapeshellarg( $temp_jpg );
-		exec( "gs -dNOPAUSE -dBATCH -dQUIET -sDEVICE=jpeg -dJPEGQ=85 -dFirstPage=1 -dLastPage=1 -sOutputFile={$out} -r120 {$in} 2>&1", $o1, $rc ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
-		$created = ( 0 === $rc && file_exists( $temp_jpg ) );
-
-		if ( ! $created ) {
-			exec( "pdftoppm -jpeg -f 1 -l 1 -r 120 -singlefile {$in} " . escapeshellarg( $temp_base ) . ' 2>&1', $o2, $rc2 ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
-			$created = ( 0 === $rc2 && file_exists( $temp_jpg ) );
-		}
-	}
-
-	if ( ! $created ) {
-		return new WP_Error( 'no_extraction_method', __( 'El servidor no puede extraer la portada (sin Imagick ni exec).', 'fcb' ) );
-	}
-
-	require_once ABSPATH . 'wp-admin/includes/image.php';
-	require_once ABSPATH . 'wp-admin/includes/file.php';
-	require_once ABSPATH . 'wp-admin/includes/media.php';
-
-	$attachment_id = media_handle_sideload(
-		array(
-			'name'     => $name . '.jpg',
-			'tmp_name' => $temp_jpg,
-		),
-		$post_id,
-		get_the_title( $post_id )
-	);
-
-	if ( is_wp_error( $attachment_id ) && file_exists( $temp_jpg ) ) {
-		wp_delete_file( $temp_jpg );
-	}
-
-	return $attachment_id;
-}
-
-/**
  * Asigna un adjunto como portada del libro (imagen destacada + URL de respaldo).
  */
 function fcb_attach_book_cover( $book_id, $attachment_id ) {
@@ -156,4 +65,63 @@ function fcb_attach_book_cover( $book_id, $attachment_id ) {
  */
 function fcb_book_has_cover( $book_id ) {
 	return has_post_thumbnail( $book_id ) || '' !== (string) get_post_meta( $book_id, '_fcb_libro_cover_url', true );
+}
+
+/**
+ * Caja de recorte (TrimBox) del PDF: el tamaño real de la página, sin el
+ * sangrado ni las marcas de corte que traen los PDF preparados para imprenta.
+ * pdf.js no la aplica por sí solo, así que se lee del archivo.
+ *
+ * @param string $path Ruta física del PDF.
+ * @return float[]|null [x0, y0, x1, y1] en puntos, o null si no tiene.
+ */
+function fcb_pdf_trimbox( $path ) {
+	if ( ! $path || ! is_readable( $path ) ) {
+		return null;
+	}
+	$fh = fopen( $path, 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	if ( ! $fh ) {
+		return null;
+	}
+
+	$carry = '';
+	$read  = 0;
+	$limit = 120 * MB_IN_BYTES;
+	$found = null;
+	while ( ! feof( $fh ) && $read < $limit ) {
+		$chunk = fread( $fh, MB_IN_BYTES ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		if ( false === $chunk || '' === $chunk ) {
+			break;
+		}
+		$read += strlen( $chunk );
+		$buf   = $carry . $chunk;
+		if ( preg_match( '#/TrimBox\s*\[\s*(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s*\]#', $buf, $m ) ) {
+			$found = array( (float) $m[1], (float) $m[2], (float) $m[3], (float) $m[4] );
+			break;
+		}
+		$carry = substr( $buf, -120 );
+	}
+	fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+
+	return ( $found && $found[2] > $found[0] && $found[3] > $found[1] ) ? $found : null;
+}
+
+/**
+ * TrimBox del PDF de un libro, calculado una sola vez y guardado.
+ *
+ * @param int $book_id Libro.
+ * @return string "x0 y0 x1 y1" o '' si no hay que recortar.
+ */
+function fcb_book_trim( $book_id ) {
+	$pdf = (string) get_post_meta( $book_id, '_fcb_libro_pdf', true );
+	if ( '' === $pdf ) {
+		return '';
+	}
+	$sig = md5( $pdf );
+	if ( get_post_meta( $book_id, '_fcb_libro_trim_for', true ) !== $sig ) {
+		$box = fcb_pdf_trimbox( fcb_pdf_local_path( $pdf ) );
+		update_post_meta( $book_id, '_fcb_libro_trim', $box ? implode( ' ', $box ) : '' );
+		update_post_meta( $book_id, '_fcb_libro_trim_for', $sig );
+	}
+	return (string) get_post_meta( $book_id, '_fcb_libro_trim', true );
 }

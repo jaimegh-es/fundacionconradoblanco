@@ -24,8 +24,9 @@ $href  = $read ? ' href="' . esc_url( $read ) . '"' : '';
 $ext   = ( $read && false === strpos( $read, home_url() ) ) ? ' target="_blank" rel="noopener"' : '';
 ?>
 <article class="book<?php echo $read ? '' : ' book--no-file'; ?>"
-	data-search="<?php echo esc_attr( fcb_normalize_title( $book['title'] . ' ' . $book['edition'] ) ); ?>"
+	data-search="<?php echo esc_attr( fcb_normalize_title( $book['title'] . ' ' . $book['edition'] . ' ' . ( $term ? $term->name : '' ) . ' ' . $book['year'] ) ); ?>"
 	data-year="<?php echo esc_attr( $book['year'] ); ?>"
+	data-group="<?php echo esc_attr( isset( $book['group'] ) ? $book['group'] : '' ); ?>"
 	data-date="<?php echo esc_attr( $book['date'] ); ?>"
 	data-title="<?php echo esc_attr( fcb_normalize_title( $book['title'] ) ); ?>"
 	data-cats="<?php echo esc_attr( implode( ' ', $slugs ) ); ?>">

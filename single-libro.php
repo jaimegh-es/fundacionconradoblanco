@@ -52,6 +52,7 @@ $subtitle = trim( implode( ' · ', array_filter( array( $book['edition'], $book[
 
 <div class="reader" id="reader"
 	data-pdf="<?php echo esc_url( $book['pdf'] ); ?>"
+	data-trim="<?php echo esc_attr( fcb_book_trim( $book['id'] ) ); ?>"
 	data-book-id="<?php echo esc_attr( $book['id'] ); ?>"
 	data-title="<?php echo esc_attr( $book['title'] ); ?>"
 	data-pdfjs="<?php echo esc_url( $uri . '/assets/vendor/pdfjs/pdf.min.js' ); ?>"
